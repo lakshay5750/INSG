@@ -1,3 +1,7 @@
+import pdfplumber
+from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain.chains.question_answering import load_qa_chain
+from langchain.docstore.document import Document
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -1044,6 +1048,7 @@ class DataAnalysisAgent(LLMAgent):
         return None
     
     def _direct_llm_fallback(self, prompt):
+        
         """Direct LLM call as fallback when agent fails."""
         try:
             if not self.llm:
@@ -1124,39 +1129,113 @@ class DataApp:
         self.file_path = None
         self.response_processor = None
         self.analysis_agent = None
+        self.pdf_text = None
+        self.file_type = None
         
     def process_uploaded_file(self, file, google_api_key=None):
-        """Process the uploaded CSV file and return dataframe and file path."""
-        with st.spinner("Loading dataset..."):
+        """Process uploaded files (CSV, Excel, PDF)."""
+
+        with st.spinner("Loading file..."):
             try:
-                # Create temporary file
-                with NamedTemporaryFile(delete=False) as f:
+
+                file_extension = file.name.split(".")[-1].lower()
+                self.file_type = file_extension
+
+                # Save temp file
+                with NamedTemporaryFile(delete=False, suffix=f".{file_extension}") as f:
                     f.write(file.getbuffer())
                     self.file_path = f.name
-                
-                # Load dataframe with error handling
-                try:
+
+                # =========================
+                # CSV FILE
+                # =========================
+                if file_extension == "csv":
+
                     self.df = pd.read_csv(self.file_path)
-                except Exception as e:
-                    st.error(f"Error reading CSV file: {str(e)}")
-                    st.info("Make sure your file is a valid CSV with proper formatting.")
+
+                # =========================
+                # EXCEL FILE
+                # =========================
+                elif file_extension in ["xlsx", "xls"]:
+
+                    self.df = pd.read_excel(self.file_path)
+
+                # =========================
+                # PDF FILE
+                # =========================
+                elif file_extension == "pdf":
+
+                    text = ""
+
+                    with pdfplumber.open(self.file_path) as pdf:
+                        for page in pdf.pages:
+                            extracted = page.extract_text()
+                            if extracted:
+                                text += extracted + "\n"
+
+                    self.pdf_text = text
+
+                else:
+                    st.error("Unsupported file type")
                     return None
-                
-                # Initialize components
-                self.response_processor = ResponseProcessor(self.df)
-                self.analysis_agent = DataAnalysisAgent(self.df, self.response_processor, google_api_key)
-                
-                return self.df
-                
+
+                # =========================
+                # Create dataframe agent
+                # =========================
+                if self.df is not None:
+
+                    self.response_processor = ResponseProcessor(self.df)
+
+                    self.analysis_agent = DataAnalysisAgent(
+                        self.df,
+                        self.response_processor,
+                        google_api_key
+                    )
+
+                return True
+
             except Exception as e:
                 st.error(f"Error processing file: {str(e)}")
                 return None
-    
+            
+    def answer_pdf_question(self, question, google_api_key):
+
+        try:
+
+            llm = ChatGoogleGenerativeAI(
+                model="gemini-flash-lite-latest",
+                google_api_key=google_api_key,
+                temperature=0.3,
+                convert_system_message_to_human=True
+            )
+
+            # Split PDF text
+            text_splitter = RecursiveCharacterTextSplitter(
+                chunk_size=500,
+                chunk_overlap=50
+            )
+
+            chunks = text_splitter.split_text(self.pdf_text)
+
+            docs = [Document(page_content=chunk) for chunk in chunks]
+
+            # QA Chain
+            chain = load_qa_chain(llm, chain_type="stuff")
+
+            response = chain.run(
+                input_documents=docs,
+                question=question
+            )
+
+            return response
+
+        except Exception as e:
+            return f"Error processing PDF question: {str(e)}"       
     def run(self):
         """Run the main application"""
         # Configure Streamlit page
         st.set_page_config(
-            page_title="Analyzia - AI Data Analysis",
+            page_title="INSG - AI Data Analysis",
             page_icon="🤖", 
             layout="centered",
             initial_sidebar_state="expanded",
@@ -1261,7 +1340,11 @@ class DataApp:
             
             # File upload section
             st.markdown("### Data Upload")
-            uploaded_file = st.file_uploader("Choose CSV file", type=["csv"], label_visibility="collapsed")
+            uploaded_file = st.file_uploader(
+                "Choose File",
+                type=["csv", "xlsx", "xls", "pdf"],
+                label_visibility="collapsed"
+            )
         
         # Initialize or reset session state if needed
         if 'messages' not in st.session_state:
@@ -1379,14 +1462,46 @@ Your data is ready - I just need the API key to start the analysis!
                     """
                     st.markdown(response)
                     st.session_state.messages.append({"role": "assistant", "content": response})
+                # =========================
+# PDF QUESTION ANSWERING
+# =========================
+        elif self.file_type == "pdf":
+
+            response = self.answer_pdf_question(
+                prompt,
+                google_api_key
+            )
+
+            st.markdown(response)
+
+            st.session_state.messages.append({
+                "role": "assistant",
+                "content": response
+            })
+
+        # =========================
+        # CSV / EXCEL ANALYSIS
+        # =========================
+        elif self.analysis_agent and self.analysis_agent.agent:
+
+            response = self.analysis_agent.handle_chat_input(prompt)
+
+            st.session_state.messages.append({
+                "role": "assistant",
+                "content": response
+            })
                 
-                elif self.analysis_agent and self.analysis_agent.agent:
-                    # Everything is set up - proceed with analysis
-                    response = self.analysis_agent.handle_chat_input(prompt)
-                    st.session_state.messages.append({"role": "assistant", "content": response})
+
+
+
+
+
+
+
+
                 
-                else:
-                    response = """
+        else:
+            response = """
 ⚠️ **Setup Issue**
 
 There seems to be an issue with the analysis setup. Please try:
@@ -1398,11 +1513,11 @@ There seems to be an issue with the analysis setup. Please try:
 
 If the problem persists, please check that your API key is valid and your CSV file is properly formatted.
                     """
-                    st.markdown(response)
-                    st.session_state.messages.append({"role": "assistant", "content": response})
+            st.markdown(response)
+            st.session_state.messages.append({"role": "assistant", "content": response})
 
 
 # Run the application
 if __name__ == "__main__":
     app = DataApp()
-    app.run()
+    app.run() 
