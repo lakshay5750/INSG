@@ -324,14 +324,9 @@ MIT License - Free for commercial and personal use
 ### 🆘 Getting Help
 
 - **📚 Documentation**: Check this README and code comments
-- **🐛 Issues**: [GitHub Issues](https://github.com/ahammadnafiz/Analyzia/issues)
-- **💡 Discussions**: [GitHub Discussions](https://github.com/ahammadnafiz/Analyzia/discussions)
 
-### 📞 Contact
 
-- **👨‍💻 Developer**: ahammadnafiz
-- **🐙 GitHub**: [@ahammadnafiz](https://github.com/ahammadnafiz)
-- **📧 Email**: Create an issue for support
+
 
 ## 🙏 Acknowledgments
 
@@ -346,7 +341,7 @@ Special thanks to:
 
 ---
 
-**Made with ❤️ by [ahammadnafiz](https://github.com/ahammadnafiz)**
+
 
 *If you found this project helpful, please consider giving it a ⭐ star!*
 
