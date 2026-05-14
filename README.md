@@ -116,7 +116,7 @@ Every chart is professionally styled with:
 ### 1️⃣ Clone the Repository
 
 ```bash
-git clone https://github.com/ahammadnafiz/Analyzia.git
+git clone https://github.com/lakshay5750/INSG.git
 cd Analyzia
 ```
 
@@ -152,7 +152,7 @@ streamlit run app.py
 
 ```bash
 # Clone repository
-git clone https://github.com/ahammadnafiz/Analyzia.git
+git clone https://github.com/lakshay5750/INSG.git
 cd Analyzia
 
 # Create virtual environment (recommended)
@@ -167,7 +167,7 @@ pip install -r requirements.txt
 
 ```bash
 # Clone repository
-git clone https://github.com/ahammadnafiz/Analyzia.git
+git clone https://github.com/lakshay5750/INSG.git
 cd Analyzia
 
 # Install in development mode
